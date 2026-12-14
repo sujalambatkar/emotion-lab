@@ -1,6 +1,6 @@
 # Emotion Lab
 
-A web page that helps 6th graders understand machine learning. Students teach a computer to recognise four facial expressions (happy, sad, angry, surprised), then test it with a photo.
+A web page that helps 6th graders understand machine learning. Students teach a computer to recognise four facial expressions (happy, sad, angry, surprised), then test it live on video.
 
 ## Run it
 
@@ -12,7 +12,7 @@ You need Python 3 and a webcam.
 ## How to use it
 
 1. **Teach:** start the camera and hold each feeling's button to collect about 30 pictures. Press **Train the computer**.
-2. **Test:** make a face and press **Take my photo**.
+2. **Test:** make a face at the camera. The guess updates live, and each one stays on screen for at least 2 seconds.
 
 Fill the oval with your face and make big, clear expressions. The computer will sometimes guess wrong, which is worth discussing in class.
 

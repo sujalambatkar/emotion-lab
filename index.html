@@ -7,10 +7,10 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #eef4ff; color: #1d2540; font-size: 17px; }
-  main { max-width: 1000px; margin: 0 auto; padding: 20px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; }
   h1 { margin: 0 0 4px; }
   h2 { margin: 0 0 8px; font-size: 21px; }
-  .tabs { display: flex; gap: 8px; margin-top: 16px; }
+  .tabs { display: flex; gap: 8px; }
   .tabs button { flex: 1; padding: 16px; font-size: 20px; border-radius: 14px 14px 0 0; background: #cfdcf7; }
   .tabs button.on { background: #fff; }
   .panel { background: #fff; padding: 20px; border-radius: 0 0 14px 14px; }
@@ -18,16 +18,19 @@
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; background: #dfe8fc; color: #1d2540; }
   button:disabled { opacity: .45; cursor: default; }
   button.big { background: #2f6bff; color: #fff; font-size: 21px; padding: 14px 26px; }
-  .top { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  /* camera on the left stays put while the lessons on the right scroll */
+  .layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 16px; }
+  .left { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+  .left #camBtn { width: 100%; margin-top: 12px; }
+  .eye { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
   .cam { position: relative; width: 360px; max-width: 100%; aspect-ratio: 4/3; background: #1d2540; border-radius: 14px; overflow: hidden; }
   .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
   /* the square the computer looks at: 60% of the picture height, centered */
   .box { position: absolute; left: 27.5%; top: 20%; width: 45%; height: 60%; border: 4px dashed #ffd43b; border-radius: 10px; pointer-events: none; }
   .box::after { content: ''; position: absolute; inset: 3% 8%; border: 3px solid #ffffffaa; border-radius: 50%; }
-  .side { flex: 1; min-width: 260px; }
-  .eye canvas { width: 144px; height: 144px; image-rendering: pixelated; border-radius: 8px; background: #ccc; }
+  .eye canvas { width: 96px; height: 96px; flex: none; image-rendering: pixelated; border-radius: 8px; background: #ccc; }
   .tip { background: #fff6d6; border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
   .card { border: 3px solid #dfe8fc; border-radius: 14px; padding: 12px; text-align: center; }
   .card .face { font-size: 44px; }
   .card button { margin: 4px 2px; }
@@ -35,11 +38,15 @@
   .thumbs { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; max-height: 96px; overflow: auto; }
   .thumbs canvas { width: 30px; height: 30px; border-radius: 4px; }
   progress { width: 100%; height: 22px; }
-  #graph { width: 100%; max-width: 560px; border: 2px solid #dfe8fc; border-radius: 10px; }
   .guess { text-align: center; font-size: 26px; font-weight: 800; }
   .guess .face { font-size: 92px; display: block; }
-  #photo { display: block; margin: 0 auto; max-width: 100%; border-radius: 14px; }
   #msg { color: #b3261e; font-weight: 700; }
+  /* narrow screens: one column, with a small camera pinned to the top */
+  @media (max-width: 800px) {
+    .layout { display: block; }
+    .left { display: contents; }
+    .cam { position: sticky; top: 8px; z-index: 1; width: 260px; margin: 0 auto; }
+  }
 </style>
 </head>
 <body>
@@ -48,35 +55,34 @@
   <p>Can a computer learn to read faces? <b>You</b> are the teacher!</p>
   <p id="msg"></p>
 
+  <div class="layout">
+  <div class="left">
+      <div class="cam">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="box"></div>
+      </div>
+      <button id="camBtn" class="big">Start camera</button>
+      <div class="tip" id="tip">Put your face inside the yellow box.</div>
+      <div class="eye">
+        <canvas id="eye" width="48" height="48"></canvas>
+        <div><b>What the computer sees</b><br><small>Just 48 × 48 gray dots!<br>Each dot is a number.</small></div>
+      </div>
+  </div>
+
+  <div class="right">
   <div class="tabs">
     <button id="tabTrain" class="on">Teach (Training)</button>
     <button id="tabTest">Test</button>
   </div>
 
   <div class="panel">
-    <div class="top">
-      <div class="cam">
-        <video id="video" autoplay playsinline muted></video>
-        <div class="box"></div>
-      </div>
-      <div class="eye">
-        <b>What the computer sees</b><br>
-        <canvas id="eye" width="48" height="48"></canvas><br>
-        <small>Just 48 × 48 gray dots!<br>Each dot is a number.</small>
-      </div>
-      <div class="side">
-        <button id="camBtn" class="big">Start camera</button>
-        <div class="tip" id="tip">Put your face inside the yellow box.</div>
-        <div class="tip"><b>For better guesses</b><br>
-          • Move close so your face <b>fills the oval</b>, eyebrows to chin.<br>
-          • Face the light and look at the camera.<br>
-          • Make BIG, clear faces.</div>
-      </div>
-    </div>
-
     <section id="train">
       <h2>Step 1: Show examples</h2>
       <p>Make a face, then <b>press and hold</b> its green button. Collect about <b>30 pictures</b> for each feeling, moving your head a little as you go. Teaching all <b>4 feelings</b> is best. You need at least 2.</p>
+      <div class="tip"><b>For better guesses</b><br>
+        • Move close so your face <b>fills the oval</b>, eyebrows to chin.<br>
+        • Face the light and look at the camera.<br>
+        • Make BIG, clear faces.</div>
       <div class="cards" id="cards"></div>
 
       <h2>Step 2: Train</h2>
@@ -86,17 +92,13 @@
       <div id="progressArea" class="hidden">
         <p><progress id="progress" max="30" value="0"></progress></p>
         <p id="status"></p>
-        <canvas id="graph" width="560" height="220"></canvas>
-        <p><span style="color:#b3261e">● Mistakes</span> should go down. <span style="color:#12805c">● Correct answers</span> should go up.</p>
       </div>
     </section>
 
     <section id="test" class="hidden">
       <h2>Step 3: Test what you taught</h2>
-      <p>Make a face, then take a photo. The computer will tell you which feeling it sees.</p>
-      <p style="text-align:center"><button id="shoot" class="big" disabled>Take my photo</button></p>
+      <p>Make a face at the camera. The computer watches the video and tells you which feeling it sees. Each answer stays for at least 2 seconds.</p>
       <div class="guess">
-        <canvas id="photo" class="hidden" width="360" height="270"></canvas>
         <span class="face" id="guessFace"></span><span id="guessText">Start the camera</span>
         <div id="scores" style="font-size:17px;font-weight:400"></div>
       </div>
@@ -111,6 +113,8 @@
       </div>
     </section>
   </div>
+  </div>
+  </div>
   <p><small>Pictures stay on this computer. They are not saved or sent anywhere, and disappear when you close the page.</small></p>
 </main>
 
@@ -122,7 +126,7 @@ const MIN = 10, EPOCHS = 30;
 const $ = (id) => document.getElementById(id);
 const video = $('video'), eye = $('eye'), eyeCtx = eye.getContext('2d', { willReadFrequently: true });
 const examples = FEELINGS.map(() => []);   // each entry: {pixels, thumb}
-let extract = null, brain = null, used = [], camera = false, training = false, taken = false, shooting = false;
+let extract = null, brain = null, used = [], camera = false, training = false;
 
 const say = (text) => { $('msg').textContent = text; };
 
@@ -140,7 +144,7 @@ $('camBtn').onclick = async () => {
     camera = true;
     $('camBtn').classList.add('hidden');
     video.srcObject.getVideoTracks()[0].onended = () => {
-      camera = false; $('camBtn').classList.remove('hidden'); say('The camera stopped. Press Start camera again.');
+      camera = false; $('camBtn').classList.remove('hidden'); resetLive('Start the camera'); say('The camera stopped. Press Start camera again.');
     };
     say(''); update(); loop();
   } catch (e) {
@@ -272,37 +276,24 @@ $('trainBtn').onclick = async () => {
     const classWeight = {};
     used.forEach((k, j) => { classWeight[j] = labels.length / (used.length * examples[k].length * 2 * CHANGES.length); });
 
-    const loss = [], acc = [];
     await model.fit(xs, ys, {
       epochs: EPOCHS, batchSize: 64, shuffle: true, classWeight,
       callbacks: { onEpochEnd: async (epoch, logs) => {
-        loss.push(logs.loss); acc.push(logs.acc);
         $('progress').value = epoch + 1;
         $('status').textContent = `Round ${epoch + 1} of ${EPOCHS}: got ${Math.round(logs.acc * 100)}% of your examples right.`;
-        draw(loss, acc);
         await new Promise((done) => setTimeout(done, 80));   // slow enough to watch
       } },
     });
     tf.dispose([xs, ys]);
     model.optimizer.dispose();
     brain = model;
-    clearPhoto();
+    resetLive();
     $('status').textContent += ' Done! Now open tab 2.';
   } catch (e) {
     say('Training did not work: ' + e.message);
   }
   training = false; update();
 };
-
-function draw(loss, acc) {
-  const c = $('graph'), g = c.getContext('2d'), top = Math.max(...loss);
-  g.clearRect(0, 0, c.width, c.height);
-  for (const [values, max, color] of [[loss, top, '#b3261e'], [acc, 1, '#12805c']]) {
-    g.strokeStyle = color; g.lineWidth = 4; g.beginPath();
-    values.forEach((v, i) => g.lineTo(10 + i * (c.width - 20) / (EPOCHS - 1), c.height - 10 - (v / max) * (c.height - 20)));
-    g.stroke();
-  }
-}
 
 $('resetBtn').onclick = () => {
   examples.forEach((_, k) => { examples[k] = []; });
@@ -311,52 +302,44 @@ $('resetBtn').onclick = () => {
 };
 
 // ---------- step 3: test ----------
-function clearPhoto() {
-  taken = false;
-  $('photo').classList.add('hidden');
+const HOLD = 2000;                       // a guess stays on screen at least this long (milliseconds)
+let recent = [], shown = null, shownAt = 0;
+
+function resetLive(message = 'Make a face!') {
+  recent = []; shown = null;
   $('guessFace').textContent = '';
   $('scores').textContent = '';
-  $('guessText').textContent = 'Make a face and take a photo!';
+  $('guessText').textContent = message;
 }
 
-$('shoot').onclick = async () => {
-  if (!brain || !look()) return;
-  shooting = true; $('shoot').disabled = true;
-  const photo = $('photo'), g = photo.getContext('2d');
-  g.save(); g.translate(photo.width, 0); g.scale(-1, 1);   // mirrored, like the camera view
-  g.drawImage(video, 0, 0, photo.width, photo.height);
-  g.restore();
-  photo.classList.remove('hidden');
-  $('guessFace').textContent = '';
-  $('guessText').textContent = 'Hold that face…';
-  taken = true;
+async function guess(pixels) {
+  const model = brain;
+  const output = tf.tidy(() => model.predict(cluesFor([pixels, changed(pixels, true, CHANGES[0])])).mean(0));
+  const probs = Array.from(await output.data());
+  output.dispose();
+  if (model !== brain || !camera) return;   // retrained or camera stopped while we were thinking
 
-  // One picture can be unlucky (a blink!), so look several times and take the average.
-  const frames = [];
-  for (let i = 0; i < 6; i++) {
-    const p = look();
-    if (p) frames.push(p, changed(p, true, CHANGES[0]));
-    await new Promise((done) => setTimeout(done, 100));
-  }
-  shooting = false;
-  if (!brain || !frames.length) return clearPhoto();
+  // Average about the last second, so one blink does not change the answer.
+  const now = performance.now();
+  recent = recent.filter((r) => now - r.time < 1000);
+  recent.push({ time: now, probs });
+  const average = probs.map((_, j) => recent.reduce((sum, r) => sum + r.probs[j], 0) / recent.length);
 
-  const probs = tf.tidy(() => Array.from(brain.predict(cluesFor(frames)).mean(0).dataSync()));
-  const ranked = probs.map((p, j) => [p, FEELINGS[used[j]]]).sort((x, y) => y[0] - x[0]);
-  const [best, [name, face]] = ranked[0];
-  $('guessFace').textContent = face;
-  $('guessText').textContent = best < 0.6 ? `I am not sure. Maybe ${name}?` : `You look ${name}!`;
-  $('scores').textContent = ranked.map(([p, [n]]) => `${n} ${Math.round(p * 100)}%`).join(' · ');
-  $('shoot').textContent = 'Take another photo';
-  $('shoot').disabled = false;
-};
+  $('scores').textContent = 'Right now: ' + average.map((p, j) => `${FEELINGS[used[j]][0]} ${Math.round(p * 100)}%`).join(' · ');
+
+  const best = average.indexOf(Math.max(...average));
+  const answer = average[best] < 0.6 ? 'unsure' : used[best];
+  if (answer === shown || (shown !== null && now - shownAt < HOLD)) return;
+  shown = answer; shownAt = now;
+  $('guessFace').textContent = answer === 'unsure' ? '🤔' : FEELINGS[answer][1];
+  $('guessText').textContent = answer === 'unsure' ? 'I am not sure…' : `You look ${FEELINGS[answer][0]}!`;
+}
 
 // ---------- keep showing what the computer sees ----------
-function loop() {
+async function loop() {
   if (!camera) return;
-  look();
-  $('shoot').disabled = !brain || shooting;
-  if (brain && !taken) $('guessText').textContent = 'Make a face and take a photo!';
+  const pixels = look();
+  if (pixels && brain && !$('test').classList.contains('hidden')) await guess(pixels);
   setTimeout(() => requestAnimationFrame(loop), 150);
 }
 
@@ -366,7 +349,7 @@ function show(tab) {
   $('tabTrain').classList.toggle('on', tab === 'train');
   $('tabTest').classList.toggle('on', tab === 'test');
 }
-$('tabTrain').onclick = () => show('train');
+$('tabTrain').onclick = () => { resetLive(); show('train'); };
 $('tabTest').onclick = () => show('test');
 update();
 </script>
