@@ -1,0 +1,9 @@
+# Tested with Python 3.11 on Apple Silicon. (The course itself pins Python 3.10 + TensorFlow 2.14.)
+tensorflow>=2.16,<2.20
+tf-keras>=2.16,<2.20      # the classic Keras that the course code (tensorflow.keras) uses
+numpy
+pillow
+h5py
+opencv-python-headless==4.11.0.86
+flask
+matplotlib

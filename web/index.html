@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facial Expression Lab: Train and Test a CNN</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the lesson</a>
+<header class="top">
+  <h1>Facial Expression Lab</h1>
+  <p class="sub">Application 3 &middot; Can a computer read a face?</p>
+  <nav aria-label="Lesson steps">
+    <ol class="stepper" id="stepper"></ol>
+  </nav>
+</header>
+
+<main id="main">
+<p id="loadmsg" class="notice" role="status">Loading the model&hellip;</p>
+
+<!-- ============ STEP 1 ============ -->
+<section class="step" id="step1" data-title="1. Understand the problem" aria-labelledby="h1">
+  <h2 id="h1">1. Understand the problem</h2>
+  <div class="why"><h3>What's happening and why?</h3>
+    <ol>
+      <li>Imagine you leave a shop or restaurant. Someone asks, "Did you enjoy it?" Many people say "Yes, it was great!" even when it wasn't. They don't want to upset anyone.</li>
+      <li>But your <b>face</b> often tells the truth. A smile, a frown or a surprised look shows how you really feel.</li>
+      <li>So here is our question: <b>Can we use AI to read facial expressions at the exit</b>, so staff can learn what customers really think?</li>
+      <li>We will build this the way real engineers do, in <b>4 steps</b>. You can see them below. We are now on step 1.</li>
+    </ol>
+  </div>
+  <h3>The 4 steps of building an AI application</h3>
+  <ol class="four" id="fourSteps">
+    <li><b>1. Understand the problem</b><span>What do we want to know, and why?</span></li>
+    <li><b>2. Find a solution with technology</b><span>Which kind of AI fits? A CNN looks at pictures.</span></li>
+    <li><b>3. Train the model</b><span>a) get data &middot; b) choose the technique &middot; c) check how well it works</span></li>
+    <li><b>4. Implement the solution</b><span>Test it on new faces and use it.</span></li>
+  </ol>
+  <h3>The pipeline we will build</h3>
+  <ol class="pipeline">
+    <li>Face detection<span>find the face</span></li>
+    <li>Preprocessing<span>crop, shrink, grayscale</span></li>
+    <li>Feature extraction<span>spot small details</span></li>
+    <li>Classification<span>pick an emotion</span></li>
+  </ol>
+  <div class="privacy"><b>Privacy:</b> this page runs on your own computer. Camera pictures are never saved or sent anywhere. The camera only starts when you click a button.</div>
+</section>
+
+<!-- ============ STEP 2 ============ -->
+<section class="step" id="step2" data-title="2. Get the data" aria-labelledby="h2" hidden>
+  <h2 id="h2">2. Data acquisition: where do the pictures come from?</h2>
+  <div class="why"><h3>What's happening and why?</h3>
+    <ol>
+      <li>A computer learns from <b>examples</b>. For faces, an example is a picture plus a <b>label</b>, like "happy".</li>
+      <li>There are two ways to get examples. You can <b>capture your own</b> photos with a camera and label them. Or you can use a <b>public dataset</b> that other people already collected.</li>
+      <li>This course uses a public dataset called <b>FER2013</b>. It has tens of thousands of small 48&times;48 grayscale faces. That is far more than we could take ourselves.</li>
+      <li>We split the pictures in two. The model <b>trains</b> on the big part. We keep the other part hidden and use it to <b>validate</b> (check) the model on faces it has never seen. This is like practising with homework and then taking a surprise quiz.</li>
+    </ol>
+  </div>
+  <div class="two">
+    <div><h3>How many pictures per emotion?</h3>
+      <canvas id="countChart" width="560" height="300" role="img" aria-label="Bar chart of picture counts per emotion"></canvas>
+      <p id="splitText" class="big"></p>
+      <p class="hint">Notice that <b>disgusted</b> has far fewer pictures than <b>happy</b>. When some classes have fewer examples, the model usually learns them less well. We will see this in step 4.</p></div>
+    <div><h3>Real pictures from the dataset</h3>
+      <div id="sampleGrid" class="samples"></div>
+      <p class="hint">Each picture is only 48&times;48 = 2,304 pixels, so it is small and blurry. Computers can learn from small pictures quickly.</p></div>
+  </div>
+  <details class="optional"><summary>Optional: capture your own labelled photos</summary>
+    <p><b>Consent first:</b> only photograph yourself, or someone who clearly says yes. Photos stay in this page and disappear when you close it.</p>
+    <div class="row">
+      <button id="ownCamBtn">Start camera</button>
+      <label>Emotion shown: <select id="ownLabel"></select></label>
+      <button id="ownSnapBtn" disabled>Add photo to my set</button>
+    </div>
+    <video id="ownVideo" class="minivideo" playsinline muted></video>
+    <div id="ownThumbs" class="thumbs" aria-live="polite"></div>
+    <p class="hint">These photos join the <b>retrain set</b> in step 4, where you can teach the model new faces.</p>
+  </details>
+</section>
+
+<!-- ============ STEP 3 ============ -->
+<section class="step" id="step3" data-title="3. Train the model" aria-labelledby="h3" hidden>
+  <h2 id="h3">3. Train the model</h2>
+  <ol class="substeps" id="substeps"></ol>
+
+  <div class="sub" id="sub3a">
+    <h3>3a. Face detection and preprocessing</h3>
+    <div class="why"><h3>What's happening and why?</h3>
+      <ol>
+        <li>A camera picture has a face, a background, colours and lots of pixels. The model only wants the <b>face</b>.</li>
+        <li>First a <b>face finder</b> draws a box around the face. It looks for patterns like "eyes are darker than cheeks". The course uses OpenCV's Haar cascade, and so does this page.</li>
+        <li>Then we <b>crop</b> the box, turn it <b>grayscale</b> and shrink it to <b>48&times;48</b> pixels. Every picture must be the same size, like every key must fit the same lock.</li>
+        <li>Last, we divide each pixel by 255. A pixel is a number from 0 (black) to 255 (white). After dividing it is between 0 and 1, which is easier for the model to learn from.</li>
+      </ol>
+    </div>
+    <h4>A real picture from the dataset</h4>
+    <div class="pre-row">
+      <figure><canvas id="pp1" width="144" height="144"></canvas><figcaption>Dataset picture<br>(already cropped)</figcaption></figure>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+      <figure><div id="pp2" class="numgrid" aria-label="Pixel numbers"></div><figcaption>Its pixels as numbers<br>(a small 8&times;8 patch<br>from the middle, 0&ndash;255)</figcaption></figure>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+      <figure><div id="pp3" class="numgrid" aria-label="Normalised pixel numbers"></div><figcaption>After &divide;255<br>(0&ndash;1)</figcaption></figure>
+    </div>
+    <p><button id="nextSample">Show another picture</button></p>
+    <h4>Try it on your own face (the face finder in action)</h4>
+    <div class="row"><button id="ppCamBtn">Start camera</button><button id="ppSnapBtn" disabled>Take a snapshot</button>
+      <span class="hint">The picture stays in this page.</span></div>
+    <video id="ppVideo" class="minivideo" playsinline muted></video>
+    <div class="pre-row" id="ppResult" hidden>
+      <figure><canvas id="ppOrig" width="240" height="180"></canvas><figcaption>1. Find the face</figcaption></figure>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+      <figure><canvas id="ppCrop" width="96" height="96"></canvas><figcaption>2. Crop, gray, 48&times;48</figcaption></figure>
+    </div>
+    <p id="ppMsg" class="hint"></p>
+  </div>
+
+  <div class="sub" id="sub3b" hidden>
+    <h3>3b. How a CNN sees a face</h3>
+    <div class="why"><h3>What's happening and why?</h3>
+      <ol>
+        <li>CNN stands for <abbr class="g" tabindex="0" data-tip="Convolutional Neural Network: a program made of layers that is very good at pictures.">Convolutional Neural Network</abbr>. It works in three moves.</li>
+        <li><b>Look at small details.</b> A <abbr class="g" tabindex="0" data-tip="Convolution: a tiny 3x3 window slides over the picture and checks for one pattern, like an edge.">convolution</abbr> layer slides tiny windows over the face to find things like a squinting eye, a smiling mouth, or raised eyebrows.</li>
+        <li><b>Combine them into bigger patterns.</b> <abbr class="g" tabindex="0" data-tip="Pooling: keep only the strongest signal in each small block. The picture gets smaller but the important parts stay.">Pooling</abbr> shrinks the picture and keeps the strongest signals. The next layers join the small details into bigger shapes.</li>
+        <li><b>Compare and decide.</b> The last layers compare all the clues with what they learned from thousands of faces and give a score to each emotion.</li>
+        <li>Below is the <b>real model</b> looking at a real face. Each little square is one "detail finder". Bright means "I found my pattern here".</li>
+      </ol>
+    </div>
+    <div class="row">
+      <label>Picture: <select id="fmEmotion"></select></label>
+      <button id="fmNext">Another picture</button>
+      <label>Layer: <select id="fmLayer">
+        <option value="0">Layer 1: small details (convolution)</option>
+        <option value="2">Layer 2: more details + pooling</option>
+        <option value="5">Layer 3: bigger patterns + pooling</option>
+        <option value="7">Layer 4: even bigger + pooling</option></select></label>
+    </div>
+    <div class="pre-row"><figure><canvas id="fmInput" width="144" height="144"></canvas><figcaption>Input</figcaption></figure>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+      <div><div id="fmGrid" class="fmgrid" aria-label="Feature maps"></div><p id="fmInfo" class="hint"></p></div></div>
+  </div>
+
+  <div class="sub" id="sub3c" hidden>
+    <h3>3c. The model, layer by layer</h3>
+    <div class="why"><h3>What's happening and why?</h3>
+      <ol>
+        <li>A model is a stack of <b>layers</b>. Each layer takes numbers in, changes them, and passes numbers on.</li>
+        <li>The picture on the left of the diagram is the face (48&times;48). The numbers at the right are the 7 emotion scores.</li>
+        <li><b>Parameters</b> are the numbers the model can adjust while learning, like the knobs on a radio. This model has <b id="paramCount">&hellip;</b> of them.</li>
+        <li><b>Dropout</b> layers randomly switch off some knobs while training. This stops the model from just memorising the pictures (that is called <abbr class="g" tabindex="0" data-tip="Overfitting: when a model memorises its training pictures but does badly on new ones, like learning answers by heart instead of understanding.">overfitting</abbr>).</li>
+      </ol>
+    </div>
+    <div id="diagram" class="diagram" role="list" aria-label="Model layers"></div>
+  </div>
+
+  <div class="sub" id="sub3d" hidden>
+    <h3>3d. Training</h3>
+    <div class="why"><h3>What's happening and why?</h3>
+      <ol>
+        <li>Training is practice. The model guesses, checks the right answer, and adjusts its knobs a little. Then it does it again, thousands of times.</li>
+        <li>One full pass over all the training pictures is an <abbr class="g" tabindex="0" data-tip="Epoch: one complete pass through all the training pictures.">epoch</abbr>. After each epoch we measure two things: <abbr class="g" tabindex="0" data-tip="Loss: a score for how wrong the model is. Lower is better.">loss</abbr> (how wrong it is) and <b>accuracy</b> (how often it is right).</li>
+        <li>We measure on both the <b>training</b> pictures and the <b>validation</b> pictures. If training keeps getting better but validation stops, the model is <b>overfitting</b>.</li>
+        <li><b>Why two buttons?</b> Training the whole model from nothing on 28,709 pictures took about <span id="trainMinutes">20</span> minutes on a fast laptop. That is too slow for a lesson. So you get: <b>(A)</b> the <b>real full training curves</b>, recorded when this app's Python code ran, and <b>(B)</b> a <b>fast training in your browser</b> where the CNN's "eyes" stay fixed and only the final decision layer learns from a small set of pictures.</li>
+      </ol>
+    </div>
+
+    <h4>A) The full Python training run (recorded)</h4>
+    <div class="charts">
+      <figure><canvas id="fullLoss" width="460" height="260" role="img" aria-label="Loss per epoch, training and validation"></canvas><figcaption>Loss (lower is better)</figcaption></figure>
+      <figure><canvas id="fullAcc" width="460" height="260" role="img" aria-label="Accuracy per epoch, training and validation"></canvas><figcaption>Accuracy (higher is better)</figcaption></figure>
+    </div>
+    <p id="fullNote" class="hint"></p>
+
+    <h4>B) Train in your browser (fast mode)</h4>
+    <div class="row">
+      <label>Epochs: <input type="number" id="epochs" min="1" max="40" value="15"></label>
+      <button id="trainBtn" class="primary">Train</button>
+      <span id="trainState" aria-live="polite"></span>
+    </div>
+    <div class="charts">
+      <figure><canvas id="liveLoss" width="460" height="260" role="img" aria-label="Live loss chart"></canvas><figcaption>Loss, live</figcaption></figure>
+      <figure><canvas id="liveAcc" width="460" height="260" role="img" aria-label="Live accuracy chart"></canvas><figcaption>Accuracy, live</figcaption></figure>
+    </div>
+    <p id="liveLog" class="log" aria-live="polite"></p>
+    <h4>Save the model</h4>
+    <p>The Python run saved <b id="savedName">EmojiScavenger.keras</b> (<span id="savedSize"></span>). In your browser, <button id="saveBtn" disabled>Save my fast-trained layer</button> <span id="saveState"></span></p>
+  </div>
+
+  <div class="row navsub"><button id="subBack">&larr; Back</button><button id="subNext" class="primary">Next &rarr;</button></div>
+</section>
+
+<!-- ============ STEP 4 ============ -->
+<section class="step" id="step4" data-title="4. Test and use it" aria-labelledby="h4" hidden>
+  <h2 id="h4">4. Implement the solution: test and use it</h2>
+  <div class="why"><h3>What's happening and why?</h3>
+    <ol>
+      <li>Now we ask the honest question: <b>how good is it?</b> We test on pictures the model never trained on. If we tested on training pictures, the score would be too high, like a quiz with the answers already in your head.</li>
+      <li>The numbers below were measured by really running the model. None of them are typed in.</li>
+      <li>Then we use it on a live camera, find the face, and read the emotion.</li>
+      <li>No model is perfect. When it is wrong, we collect the mistakes, <b>retrain</b>, and check if it got better. This is called <b>continuous improvement</b>.</li>
+    </ol>
+  </div>
+
+  <h3>A. Live camera: what emotion is it?</h3>
+  <div class="row">
+    <label>Model to use: <select id="modelPick"><option value="python">Trained in Python (full run)</option></select></label>
+  </div>
+  <div class="row">
+    <button id="camBtn" class="primary">Start live camera</button>
+    <button id="stopBtn" disabled>Stop (or press Q)</button>
+  </div>
+  <p class="hint">The camera starts only when you click the button, then keeps streaming until you stop it. Pictures are never saved or sent anywhere.</p>
+  <div class="live">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="bigLabel" class="biglabel" aria-live="polite"></div>
+    </div>
+    <div class="scores">
+      <p id="verdict" class="verdict" aria-live="polite">Press &ldquo;Start live camera&rdquo;. The video then streams and the emotion updates all the time.</p>
+      <div id="bars"></div>
+    </div>
+  </div>
+
+  <div class="feedback" id="feedbackBox" hidden>
+    <h4>Was that right?</h4>
+    <div class="row"><canvas id="fbFace" width="96" height="96" aria-label="The face the model looked at"></canvas>
+      <div><p id="fbText"></p>
+        <label>The real emotion: <select id="fbLabel"></select></label>
+        <button id="fbAdd">It was wrong: add to retrain set</button>
+        <button id="fbRecord">Count this customer</button></div></div>
+  </div>
+
+  <h3>B. How accurate is it?</h3>
+  <div class="stats">
+    <div class="stat"><span id="accBig">&hellip;</span><small>measured accuracy on <b id="accN"></b> unseen test pictures (run in Python)</small></div>
+    <div class="stat"><span id="accJs">&hellip;</span><small>accuracy of this page's own browser model on <b id="accJsN"></b> sample test pictures<br><button id="runJsEval">Measure now</button></small></div>
+    <div class="stat"><span>73.5%</span><small>the number quoted in the course slides (for reference only)</small></div>
+  </div>
+  <p id="accCompare" class="hint"></p>
+  <div class="two">
+    <div><h4>Accuracy for each emotion</h4><div id="perClass"></div></div>
+    <div><h4>Confusion matrix</h4>
+      <div id="confusion" class="confusion" role="table" aria-label="Confusion matrix"></div>
+      <p class="hint">Each row is the <b>true</b> emotion. Each column is what the model <b>said</b>. A bright diagonal means it is right most of the time. Bright squares off the diagonal show which emotions it mixes up.</p></div>
+  </div>
+
+  <h3>C. Store-feedback demo</h3>
+  <p>Imagine the camera at the exit. Each time a customer walks past you press "Count this customer". The counter below lives only in this page. Nothing is stored on any server and it resets when you refresh.</p>
+  <div class="counter"><div><span id="cHappy">0</span> happy</div><div><span id="cOther">0</span> not happy</div>
+    <div class="meter" aria-hidden="true"><div id="cMeter"></div></div></div>
+
+  <h3>D. Continuous improvement</h3>
+  <div class="why"><h3>What's happening and why?</h3>
+    <ol>
+      <li>Every time you press "It was wrong", the face goes into the <b>retrain set</b> with the right label.</li>
+      <li>"Retrain" teaches the final layer again using the dataset pictures <b>and</b> your corrections.</li>
+      <li>We then measure accuracy on the same held-out sample pictures <b>before</b> and <b>after</b>. If it did not improve, we say so. Real improvement needs many more examples than a few corrections.</li>
+    </ol>
+  </div>
+  <div id="retrainThumbs" class="thumbs" aria-live="polite"></div>
+  <div class="row"><button id="retrainBtn" class="primary" disabled>Retrain with my corrections</button><button id="clearRetrain" disabled>Clear retrain set</button><span id="retrainCount"></span></div>
+  <div id="retrainResult" class="result" aria-live="polite"></div>
+
+  <div class="limits"><h3>Limits and fairness</h3>
+    <ul>
+      <li>A face expression is <b>not</b> the same as a true feeling. People smile when they are sad and look serious when they are happy.</li>
+      <li>The model works worse in dim light, with glasses or hands over the face, and on faces that look different from the ones it trained on.</li>
+      <li>The model only knows 7 emotions. Real feelings are much more varied.</li>
+      <li>Never use a model like this to judge, grade or punish real people. It is a learning tool.</li>
+    </ul></div>
+</section>
+
+<div class="pager">
+  <button id="back">&larr; Back</button>
+  <span id="pageInfo"></span>
+  <button id="next" class="primary">Next &rarr;</button>
+</div>
+
+</main>
+
+<script src="lib/tf.min.js"></script>
+<script src="haar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
