@@ -5,7 +5,9 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const EMOJI = { angry: '😠', disgusted: '🤢', fearful: '😨', happy: '😄', neutral: '😐', sad: '😢', surprised: '😮' };
-  const COLORS = { train: '#1f4fc8', val: '#c2410c' };
+  const COLORS = { train: '#4f46e5', val: '#db2777' };
+  // every emotion gets its own colour (used for bars and the glowing video frame)
+  const EMO_COLOR = { angry: '#ef4444', disgusted: '#65a30d', fearful: '#8b5cf6', happy: '#f59e0b', neutral: '#64748b', sad: '#3b82f6', surprised: '#ec4899' };
   const PX = 48 * 48;
   let R, S, model, featModel, activeHead, heads = {}, emotions;
   const extras = [];                      // the "retrain set": faces the student corrected
@@ -163,7 +165,7 @@
     if (cur === 2) showSub(sub);
     window.scrollTo({ top: 0 });
   }
-  const subTitles = ['3a. Detect & preprocess', '3b. How a CNN sees', '3c. The model', '3d. Training'];
+  const subTitles = ['Prepare', 'See', 'Model', 'Train'];
   function buildSubs() {
     const ol = $('substeps');
     subTitles.forEach((t, i) => { const b = el('button', { type: 'button', textContent: t }); b.onclick = () => showSub(i); ol.append(el('li', {}, b)); });
@@ -186,17 +188,17 @@
     ctx.font = '12px system-ui'; ctx.textAlign = 'center';
     emotions.forEach((e, i) => {
       const x = 40 + i * bw;
-      [['train', COLORS.train, 0], ['test', COLORS.val, 1]].forEach(([split, col, k]) => {
+      [['train', 1, 0], ['test', 0.4, 1]].forEach(([split, alpha, k]) => {
         const h = (c[split][e] / max) * (H - 70);
-        ctx.fillStyle = col; ctx.fillRect(x + 4 + k * (bw / 2 - 4), H - 36 - h, bw / 2 - 6, h);
-        ctx.fillStyle = '#1b2340'; ctx.fillText(c[split][e], x + 4 + k * (bw / 2 - 4) + (bw / 2 - 6) / 2, H - 40 - h);
+        ctx.globalAlpha = alpha; ctx.fillStyle = EMO_COLOR[e]; ctx.fillRect(x + 4 + k * (bw / 2 - 4), H - 36 - h, bw / 2 - 6, h);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#1e1b4b'; ctx.fillText(c[split][e], x + 4 + k * (bw / 2 - 4) + (bw / 2 - 6) / 2, H - 40 - h);
       });
-      ctx.fillStyle = '#1b2340'; ctx.fillText(e, x + bw / 2, H - 18);
+      ctx.fillStyle = '#1e1b4b'; ctx.fillText(e, x + bw / 2, H - 18);
     });
-    ctx.fillStyle = COLORS.train; ctx.fillRect(40, 8, 12, 12); ctx.fillStyle = '#1b2340'; ctx.textAlign = 'left'; ctx.fillText('training', 56, 18);
-    ctx.fillStyle = COLORS.val; ctx.fillRect(130, 8, 12, 12); ctx.fillStyle = '#1b2340'; ctx.fillText('validation', 146, 18);
+    ctx.fillStyle = '#4b4f78'; ctx.fillRect(40, 8, 12, 12); ctx.fillStyle = '#1e1b4b'; ctx.textAlign = 'left'; ctx.fillText('practice', 56, 18);
+    ctx.globalAlpha = 0.4; ctx.fillStyle = '#4b4f78'; ctx.fillRect(130, 8, 12, 12); ctx.globalAlpha = 1; ctx.fillStyle = '#1e1b4b'; ctx.fillText('hidden test', 146, 18);
     const tr = Object.values(c.train).reduce((a, b) => a + b, 0), te = Object.values(c.test).reduce((a, b) => a + b, 0);
-    $('splitText').textContent = 'Training: ' + tr.toLocaleString() + ' pictures · Validation: ' + te.toLocaleString() + ' pictures (' + pct(te / (tr + te), 0) + ' held back)';
+    $('splitText').textContent = tr.toLocaleString() + ' to practise on · ' + te.toLocaleString() + ' hidden for the test';
     // 3 real pictures per emotion
     const grid = $('sampleGrid'); grid.textContent = '';
     for (let r = 0; r < 3; r++) emotions.forEach((e, k) => {
@@ -220,10 +222,10 @@
       const box = findFace(c), o = $('ppOrig');
       $('ppResult').hidden = false; o.width = c.width; o.height = c.height;
       const ctx = o.getContext('2d'); ctx.drawImage(c, 0, 0);
-      if (!box) { $('ppMsg').textContent = 'No face found. Look straight at the camera with light on your face, then try again.'; $('ppCrop').getContext('2d').clearRect(0, 0, 96, 96); return; }
+      if (!box) { $('ppMsg').textContent = 'No face found. Face the camera with some light and try again.'; $('ppCrop').getContext('2d').clearRect(0, 0, 96, 96); return; }
       ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3; ctx.strokeRect(box.x, box.y, box.w, box.h);
       paintGray($('ppCrop'), cropFace(c, box).u8);
-      $('ppMsg').textContent = 'Face found: ' + Math.round(box.w) + '×' + Math.round(box.h) + ' pixels, shrunk to 48×48.';
+      $('ppMsg').textContent = 'Found it! Shrunk to 48×48.';
     });
   }
 
@@ -294,7 +296,7 @@
       for (let i = 0; i < h * w; i++) { const v = hi > lo ? ((data[i * ch + c] - lo) / (hi - lo)) * 255 : 0; im.data.set([v, v, v, 255], i * 4); }
       ctx.putImageData(im, 0, 0); cv.setAttribute('aria-label', 'feature map ' + (c + 1)); grid.append(cv);
     }
-    $('fmInfo').textContent = 'This layer makes ' + ch + ' maps, each ' + w + '×' + h + ' pixels. Showing the first ' + show + '. Brighter = the pattern was found there.';
+    $('fmInfo').textContent = ch + ' detail-finders, each ' + w + '×' + h + '. Bright = found its pattern here.';
   }
 
   // ---------------------------------------------------------------- step 3c --
@@ -316,14 +318,14 @@
     $('savedName').textContent = R.model_file.name; $('savedSize').textContent = (R.model_file.bytes / 1e6).toFixed(1) + ' MB';
     if (T && T.history) {
       const h = T.history, n = h.loss.length;
-      drawLines($('fullLoss'), [{ name: 'training', color: COLORS.train, data: h.loss }, { name: 'validation', color: COLORS.val, data: h.val_loss }], { xmax: n });
-      drawLines($('fullAcc'), [{ name: 'training', color: COLORS.train, data: h.accuracy }, { name: 'validation', color: COLORS.val, data: h.val_accuracy }], { xmax: n, ymin: 0, ymax: 1 });
+      drawLines($('fullLoss'), [{ name: 'practice', color: COLORS.train, data: h.loss }, { name: 'hidden test', color: COLORS.val, data: h.val_loss }], { xmax: n });
+      drawLines($('fullAcc'), [{ name: 'practice', color: COLORS.train, data: h.accuracy }, { name: 'hidden test', color: COLORS.val, data: h.val_accuracy }], { xmax: n, ymin: 0, ymax: 1 });
       $('trainMinutes').textContent = Math.max(1, Math.round(T.seconds / 60));
       const best = Math.max(...h.val_accuracy), last = n - 1;
-      $('fullNote').textContent = 'This run trained for ' + n + ' epochs. Training accuracy ended at ' + pct(h.accuracy[last]) + ' and the best validation accuracy was ' + pct(best) + '. ' +
-        (h.accuracy[last] - h.val_accuracy[last] > 0.08 ? 'The gap between the two lines is overfitting: the model knows its training pictures better than new ones.' : 'The two lines stay close, so there is little overfitting.');
+      $('fullNote').textContent = n + ' rounds. Best hidden-test score: ' + pct(best, 0) + '. ' +
+        (h.accuracy[last] - h.val_accuracy[last] > 0.08 ? 'The gap between the lines is overfitting.' : 'The lines stay close: little overfitting.');
     } else {
-      $('fullNote').textContent = 'No recorded training run was found. Run train_model.py and export_for_web.py to create one.';
+      $('fullNote').textContent = 'No recorded training run found.';
     }
     drawLines($('liveLoss'), [], { xmax: 15 }); drawLines($('liveAcc'), [], { xmax: 15, ymin: 0, ymax: 1 });
     $('trainBtn').onclick = fastTrain;
@@ -334,36 +336,35 @@
   async function fastTrain() {
     const btn = $('trainBtn'); btn.disabled = true;
     const epochs = Math.max(1, Math.min(40, +$('epochs').value || 15)), log = $('liveLog');
-    log.textContent = 'Step 1: the CNN looks at ' + S.train.n + ' training pictures and turns each into 1,024 numbers…\n';
+    log.textContent = 'The CNN studies ' + S.train.n + ' faces…\n';
     await tf.nextFrame();
     const trF = features(toFloat(S.train.x), S.train.n), vaF = features(toFloat(S.test.x), S.test.n);
     const trY = tf.oneHot(Array.from(S.train.y), 7), vaY = tf.oneHot(Array.from(S.test.y), 7);
-    log.textContent += 'Step 2: teaching the final layer (starts knowing nothing).\n';
+    log.textContent += 'Now the last layer learns, starting from nothing.\n';
     const head = makeHead(); head.compile({ optimizer: tf.train.adam(0.001), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
     const H = { loss: [], acc: [], val_loss: [], val_acc: [] };
     const draw = () => {
-      drawLines($('liveLoss'), [{ name: 'training', color: COLORS.train, data: H.loss }, { name: 'validation', color: COLORS.val, data: H.val_loss }], { xmax: epochs });
-      drawLines($('liveAcc'), [{ name: 'training', color: COLORS.train, data: H.acc }, { name: 'validation', color: COLORS.val, data: H.val_acc }], { xmax: epochs, ymin: 0, ymax: 1 });
+      drawLines($('liveLoss'), [{ name: 'practice', color: COLORS.train, data: H.loss }, { name: 'hidden test', color: COLORS.val, data: H.val_loss }], { xmax: epochs });
+      drawLines($('liveAcc'), [{ name: 'practice', color: COLORS.train, data: H.acc }, { name: 'hidden test', color: COLORS.val, data: H.val_acc }], { xmax: epochs, ymin: 0, ymax: 1 });
     };
     draw();
     await head.fit(trF, trY, { epochs, batchSize: 32, shuffle: true, validationData: [vaF, vaY], callbacks: { onEpochEnd: async (ep, l) => {
       H.loss.push(l.loss); H.acc.push(l.acc ?? l.accuracy); H.val_loss.push(l.val_loss); H.val_acc.push(l.val_acc ?? l.val_accuracy);
-      $('trainState').textContent = 'Epoch ' + (ep + 1) + ' of ' + epochs;
-      log.textContent += 'Epoch ' + (ep + 1) + ': loss ' + l.loss.toFixed(3) + ', accuracy ' + pct(H.acc[ep]) + ' | validation loss ' + l.val_loss.toFixed(3) + ', accuracy ' + pct(H.val_acc[ep]) + '\n';
+      $('trainState').textContent = 'Round ' + (ep + 1) + ' of ' + epochs;
+      log.textContent += 'Round ' + (ep + 1) + ': practice ' + pct(H.acc[ep], 0) + ' · hidden test ' + pct(H.val_acc[ep], 0) + '\n';
       log.scrollTop = log.scrollHeight; draw(); await tf.nextFrame();
     } } });
     [trF, vaF, trY, vaY].forEach((t) => t.dispose());
     trainedHead = head; heads.fast = head;
-    log.textContent += 'Done. Final validation accuracy on ' + S.test.n + ' sample pictures: ' + pct(H.val_acc[H.val_acc.length - 1]) + '.\n' +
-      'This is lower than the full Python model because it learned from only ' + S.train.n + ' pictures, not ' + R.class_counts.train_total + '.\n';
-    $('trainState').textContent = 'Training finished'; btn.disabled = false; $('saveBtn').disabled = false;
+    log.textContent += 'Done! Hidden-test score: ' + pct(H.val_acc[H.val_acc.length - 1], 0) + '. Lower than the full model: it saw only ' + S.train.n + ' faces, not ' + R.class_counts.train_total + '.\n';
+    $('trainState').textContent = 'Done!'; btn.disabled = false; $('saveBtn').disabled = false;
     addModelOption('fast', 'My fast-trained layer (browser)');
     window.__lastFast = { val_acc: H.val_acc };
   }
   async function saveHead() {
     await trainedHead.save('localstorage://emotion-fast-head');
     const info = (await tf.io.listModels())['localstorage://emotion-fast-head'];
-    $('saveState').textContent = 'Saved in this browser (' + ((info.weightDataBytes + (info.modelTopologyBytes || 0)) / 1000).toFixed(0) + ' KB).';
+    $('saveState').textContent = 'Saved (' + ((info.weightDataBytes + (info.modelTopologyBytes || 0)) / 1000).toFixed(0) + ' KB)';
   }
 
   // ---------------------------------------------------------------- step 4 --
@@ -376,13 +377,12 @@
     $('accBig').textContent = pct(E.accuracy); $('accN').textContent = E.n_images.toLocaleString();
     $('accJsN').textContent = S.test.n;
     const diff = (E.accuracy - R.course_reference_accuracy) * 100;
-    $('accCompare').textContent = 'Our measured accuracy is ' + pct(E.accuracy) + ' — ' + Math.abs(diff).toFixed(1) + ' points ' + (diff < 0 ? 'below' : 'above') +
-      ' the course’s quoted 73.5%. We always show what we really measure. The course figure may come from a different training run or settings. With 7 emotions, guessing at random would score about 14%.';
+    $('accCompare').textContent = 'Real score: ' + pct(E.accuracy) + ' (' + Math.abs(diff).toFixed(1) + ' points ' + (diff < 0 ? 'below' : 'above') + ' the 73.5% in the course). Random guessing would get about 14%.';
     $('modelPick').onchange = (e) => { activeHead = heads[e.target.value]; };
     const pc = $('perClass'); pc.textContent = '';
     emotions.forEach((e) => {
       const v = E.per_class_accuracy[e];
-      pc.append(el('div', { className: 'bar' }, EMOJI[e] + ' ' + e, el('div', { className: 'track' }, el('div', { className: 'fill', style: 'width:' + v * 100 + '%' })), pct(v, 0)));
+      pc.append(el('div', { className: 'bar' }, EMOJI[e] + ' ' + e, el('div', { className: 'track' }, el('div', { className: 'fill', style: 'width:' + v * 100 + '%;background:' + EMO_COLOR[e] })), pct(v, 0)));
     });
     const cf = $('confusion'); cf.style.gridTemplateColumns = 'auto repeat(7,1fr)'; cf.textContent = '';
     cf.append(el('div', { className: 'h' }));
@@ -390,7 +390,7 @@
     E.confusion_matrix.forEach((row, i) => {
       cf.append(el('div', { className: 'h', textContent: EMOJI[emotions[i]], title: 'true ' + emotions[i] }));
       const tot = row.reduce((a, b) => a + b, 0) || 1;
-      row.forEach((n, j) => { const a = n / tot; cf.append(el('div', { textContent: n, title: 'true ' + emotions[i] + ', model said ' + emotions[j], style: 'background:rgba(31,79,200,' + (0.06 + a * 0.94).toFixed(2) + ');color:' + (a > 0.4 ? '#fff' : '#1b2340') })); });
+      row.forEach((n, j) => { const a = n / tot; cf.append(el('div', { textContent: n, title: 'true ' + emotions[i] + ', model said ' + emotions[j], style: 'background:rgba(79,70,229,' + (0.06 + a * 0.94).toFixed(2) + ');color:' + (a > 0.4 ? '#fff' : '#1e1b4b') })); });
     });
     $('runJsEval').onclick = () => { const p = evalJs(); $('accJs').textContent = pct(p); };
     // emotion pickers
@@ -418,15 +418,16 @@
   async function startLive() {
     try {
       state.stream = await openCamera($('video'));
-    } catch (e) { $('verdict').textContent = 'Camera not available: ' + e.message + ' You can upload a photo instead.'; return; }
-    $('bigLabel').textContent = 'Looking for a face…'; state.live = true; $('camBtn').disabled = true; $('stopBtn').disabled = false; $('stage').classList.add('mirror');
+    } catch (e) { $('verdict').textContent = 'Camera not available: ' + e.message; return; }
+    $('bigLabel').textContent = 'Looking for a face…'; setMood(null); state.live = true; $('camBtn').disabled = true; $('stopBtn').disabled = false; $('stage').classList.add('mirror');
     state.recent = []; loop();
   }
   function stopLive() {
     state.live = false;
     if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
     $('video').srcObject = null; $('camBtn').disabled = false; $('stopBtn').disabled = true; $('stage').classList.remove('mirror');
-    if ($('verdict').dataset.live) { $('verdict').textContent += ' (camera stopped)'; $('bigLabel').textContent = ''; }
+    const ov = $('overlay'); ov.getContext('2d').clearRect(0, 0, ov.width, ov.height);
+    if ($('verdict').dataset.live && !$('verdict').textContent.endsWith('(stopped)')) { $('verdict').textContent += ' (stopped)'; $('bigLabel').textContent = ''; }
   }
   function loop() {
     if (!state.live) return;
@@ -443,7 +444,7 @@
     const ctx = ov.getContext('2d'); ctx.clearRect(0, 0, ov.width, ov.height);
     const box = findFace(canvas), verdict = $('verdict');
     verdict.dataset.live = '1';
-    if (!box) { verdict.textContent = 'No face found'; $('bigLabel').textContent = 'No face found'; bars(null); state.last = null; state.recent = []; return; }
+    if (!box) { verdict.textContent = 'No face found'; $('bigLabel').textContent = 'No face found'; setMood(null); bars(null); state.last = null; state.recent = []; return; }
     const face = cropFace(canvas, box);
     let probs = probsFor(face.floats, 1);
     if (smooth) { state.recent.push(probs); if (state.recent.length > 3) state.recent.shift(); probs = probs.map((_, i) => state.recent.reduce((s, p) => s + p[i], 0) / state.recent.length); }
@@ -451,19 +452,29 @@
     ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 3; ctx.strokeRect(box.x, box.y, box.w, box.h);
     verdict.textContent = EMOJI[emotions[k]] + ' ' + emotions[k] + ' (' + pct(probs[k], 0) + ' sure)';
     $('bigLabel').textContent = verdict.textContent;
+    setMood(emotions[k]);
     bars(probs);
     state.last = { face, probs, emotion: emotions[k] };
     showFeedback();
   }
+  // the big emoji and the glow around the video follow the emotion
+  let lastMood = null;
+  function setMood(e) {
+    const em = $('bigEmoji'), stage = $('stage');
+    stage.style.setProperty('--emo', e ? EMO_COLOR[e] : '#a5b4fc');
+    if (e === lastMood) return;
+    lastMood = e; em.textContent = e ? EMOJI[e] : '?';
+    em.classList.remove('pop'); void em.offsetWidth; em.classList.add('pop');
+  }
   function bars(probs) {
     const b = $('bars'); b.textContent = '';
     const top = probs ? probs.indexOf(Math.max(...probs)) : -1;
-    emotions.forEach((e, i) => { const v = probs ? probs[i] : 0; b.append(el('div', { className: 'bar' }, EMOJI[e] + ' ' + e, el('div', { className: 'track' }, el('div', { className: 'fill' + (i === top ? ' top' : ''), style: 'width:' + v * 100 + '%' })), pct(v, 0))); });
+    emotions.forEach((e, i) => { const v = probs ? probs[i] : 0; b.append(el('div', { className: 'bar' }, EMOJI[e] + ' ' + e, el('div', { className: 'track' }, el('div', { className: 'fill' + (i === top ? ' top' : ''), style: 'width:' + v * 100 + '%;background:' + EMO_COLOR[e] })), pct(v, 0))); });
   }
   function showFeedback() {
     const L = state.last; $('feedbackBox').hidden = false;
     paintGray($('fbFace'), L.face.u8);
-    $('fbText').textContent = 'The model said “' + L.emotion + '”. Tip: press Stop (or Q) to freeze the last face before you correct it.';
+    $('fbText').textContent = 'It said “' + L.emotion + '”. Press Stop (Q) first to freeze the face, then correct it.';
   }
   function recordCustomer() {
     if (!state.last) return;
@@ -478,13 +489,13 @@
   function renderExtras() {
     ['ownThumbs', 'retrainThumbs'].forEach((id) => {
       const box = $(id); box.textContent = '';
-      extras.forEach((x, i) => { const c = el('canvas', { width: 56, height: 56 }); paintGray(c, x.u8); c.setAttribute('aria-label', 'retrain face ' + emotions[x.label]); box.append(el('figure', {}, c, EMOJI[emotions[x.label]] + ' ' + emotions[x.label])); });
+      extras.forEach((x, i) => { const c = el('canvas', { width: 56, height: 56 }); paintGray(c, x.u8); c.setAttribute('aria-label', 'retrain face ' + emotions[x.label]); box.append(el('figure', {}, c, EMOJI[emotions[x.label]])); });
     });
-    $('retrainCount').textContent = extras.length + ' picture' + (extras.length === 1 ? '' : 's') + ' in the retrain set';
+    $('retrainCount').textContent = extras.length + ' in the retrain set';
     $('retrainBtn').disabled = !extras.length; $('clearRetrain').disabled = !extras.length;
   }
   async function retrain() {
-    const btn = $('retrainBtn'); btn.disabled = true; const out = $('retrainResult'); out.className = 'result'; out.textContent = 'Retraining…';
+    const btn = $('retrainBtn'); btn.disabled = true; const out = $('retrainResult'); out.className = 'result'; out.textContent = 'Learning…';
     await tf.nextFrame();
     const before = evalJs(), exBefore = extras.filter((x) => argmax(probsFor(x.floats, 1)) === x.label).length;
     const REPEAT = 5, n = S.train.n + extras.length * REPEAT, X = new Float32Array(n * PX), Y = new Array(n);
@@ -501,9 +512,8 @@
     addModelOption('retrained', 'Retrained with my corrections');
     const d = (after - before) * 100;
     out.className = 'result ' + (d > 0.05 ? 'good' : 'flat');
-    out.textContent = 'Accuracy on ' + S.test.n + ' held-out sample pictures — before: ' + pct(before) + ', after: ' + pct(after) + ' (' + (d >= 0 ? '+' : '') + d.toFixed(1) + ' points). ' +
-      'Your corrected faces were right ' + exBefore + '/' + extras.length + ' before and ' + exAfter + '/' + extras.length + ' after. ' +
-      (d > 0.05 ? 'It improved.' : 'It did not improve overall. A few corrections are not enough to change a model trained on thousands of pictures. That is a real lesson: improvement needs lots of good data.');
+    out.textContent = 'Score before: ' + pct(before) + ' → after: ' + pct(after) + ' (' + (d >= 0 ? '+' : '') + d.toFixed(1) + ' points). Your faces: ' + exBefore + '/' + extras.length + ' right before, ' + exAfter + '/' + extras.length + ' after. ' +
+      (d > 0.05 ? 'Better!' : 'No overall gain. A few corrections can’t change a model trained on thousands of faces: it needs lots of data.');
     btn.disabled = false;
   }
   const argmax = (a) => a.indexOf(Math.max(...a));
